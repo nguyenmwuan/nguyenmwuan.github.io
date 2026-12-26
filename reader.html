@@ -112,23 +112,127 @@ async function buildBook(){
     while(body.firstChild) staging.appendChild(body.firstChild);
   }
   try{await document.fonts.ready;}catch(_){}
+  await Promise.all([...staging.querySelectorAll('img')].map(img=>img.complete?Promise.resolve():new Promise(r=>{img.onload=img.onerror=r;})));
   if(window.MathJax&&MathJax.typesetPromise){try{await MathJax.typesetPromise([staging]);}catch(_){}}
 
   const nodes=[...staging.childNodes];
   curCh=0; let cur=null;
   function newPage(){const p=document.createElement('div');p.className='rpage';p.dataset.ch=curCh;const c=document.createElement('div');c.className='rc';p.appendChild(c);pagesEl.appendChild(p);return {p,c};}
+  function isHeading(el){return el&&el.nodeType===1&&/^H[1-3]$/.test(el.tagName)&&!el.classList.contains('chtitle');}
+  function moveTrailingHeadings(fromC,toC){
+    const kids=[...fromC.childNodes].filter(n=>!(n.nodeType===3&&!n.textContent.trim()));
+    let cut=kids.length;
+    while(cut>0 && isHeading(kids[cut-1])) cut--;
+    if(cut===0 || cut===kids.length) return;
+    for(let i=cut;i<kids.length;i++) toC.appendChild(kids[i]);
+  }
+  function startNextPage(){
+    const prev=cur;
+    cur=newPage();
+    if(prev) moveTrailingHeadings(prev.c,cur.c);
+  }
+  function appendTable(tbl){
+    cur.c.appendChild(tbl);
+    if(cur.c.scrollHeight<=PAGE_H-2) return;
+    cur.c.removeChild(tbl);
+    const thead=tbl.querySelector('thead');
+    const rows=[...tbl.querySelectorAll('tbody > tr')];
+    if(!rows.length){
+      const allTr=[...tbl.querySelectorAll('tr')];
+      if(thead) rows.push(...allTr.filter(r=>!thead.contains(r)));
+      else rows.push(...allTr);
+    }
+    if(!rows.length){
+      if(cur.c.childNodes.length>0) startNextPage();
+      cur.c.appendChild(tbl);
+      return;
+    }
+    function makeChunk(){
+      const t=document.createElement('table');
+      if(tbl.className) t.className=tbl.className;
+      if(thead) t.appendChild(thead.cloneNode(true));
+      const tb=document.createElement('tbody');
+      t.appendChild(tb);
+      return {t,tb};
+    }
+    let chunk=makeChunk();
+    cur.c.appendChild(chunk.t);
+    for(const row of rows){
+      chunk.tb.appendChild(row);
+      if(cur.c.scrollHeight>PAGE_H-2){
+        if(chunk.tb.children.length>1){
+          chunk.tb.removeChild(row);
+          cur=newPage();
+          chunk=makeChunk();
+          cur.c.appendChild(chunk.t);
+          chunk.tb.appendChild(row);
+        }else if(cur.c.childNodes.length>1){
+          cur.c.removeChild(chunk.t);
+          startNextPage();
+          cur.c.appendChild(chunk.t);
+        }
+      }
+    }
+  }
+  function appendList(list){
+    cur.c.appendChild(list);
+    if(cur.c.scrollHeight<=PAGE_H-2) return;
+    cur.c.removeChild(list);
+    const items=[...list.children].filter(el=>el.tagName==='LI');
+    if(!items.length){
+      if(cur.c.childNodes.length>0) startNextPage();
+      cur.c.appendChild(list);
+      return;
+    }
+    let idx=parseInt(list.getAttribute('start')||'1',10);
+    function makeListChunk(startNum){
+      const l=document.createElement(list.tagName.toLowerCase());
+      if(list.className) l.className=list.className;
+      if(list.tagName==='OL' && startNum>1) l.setAttribute('start',startNum);
+      return l;
+    }
+    let chunk=makeListChunk(idx);
+    cur.c.appendChild(chunk);
+    for(const li of items){
+      chunk.appendChild(li);
+      if(cur.c.scrollHeight>PAGE_H-2){
+        if(chunk.children.length>1){
+          chunk.removeChild(li);
+          cur=newPage();
+          chunk=makeListChunk(idx);
+          cur.c.appendChild(chunk);
+          chunk.appendChild(li);
+        }else if(cur.c.childNodes.length>1){
+          cur.c.removeChild(chunk);
+          startNextPage();
+          cur.c.appendChild(chunk);
+        }
+      }
+      idx++;
+    }
+  }
+
   cur=newPage();
   for(const node of nodes){
+    if(node.nodeType===3 && !node.textContent.trim()) continue;
     if(node.nodeType===1 && node.classList.contains('chhead')){
       curCh=+node.dataset.ch;
       if(cur.c.childNodes.length>0) cur=newPage();
       cur.p.id='ch-'+curCh;
     }
     cur.p.dataset.ch=curCh;
+    if(node.nodeType===1 && node.tagName==='TABLE'){
+      appendTable(node);
+      continue;
+    }
+    if(node.nodeType===1 && (node.tagName==='UL'||node.tagName==='OL')){
+      appendList(node);
+      continue;
+    }
     cur.c.appendChild(node);
     if(cur.c.scrollHeight>PAGE_H-2 && cur.c.childNodes.length>1){
       cur.c.removeChild(node);
-      cur=newPage();
+      startNextPage();
       cur.c.appendChild(node);
     }
   }

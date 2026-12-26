@@ -83,8 +83,9 @@ a{color:var(--accent);text-decoration:none;}
 .rc pre{margin:1em 0;border-radius:9px;overflow:hidden;border:1px solid var(--border);}
 .rc pre code{display:block;padding:14px 16px;font-size:13.5px;line-height:1.6;color:inherit;background:none;overflow-x:auto;white-space:pre;}
 .rc img{max-width:100%;max-height:235mm;border-radius:8px;display:block;margin:1.2em auto;box-shadow:0 2px 12px rgba(0,0,0,.1);}
-.rc table{border-collapse:collapse;width:100%;margin:1em 0;font-family:'Inter',sans-serif;font-size:14.5px;}
-.rc th,.rc td{border:1px solid var(--border);padding:7px 11px;text-align:left;}
+.rc table{border-collapse:collapse;width:100%;margin:1em 0;font-family:'Inter',sans-serif;font-size:13.5px;line-height:1.5;table-layout:auto;}
+.rc th,.rc td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top;overflow-wrap:break-word;word-break:break-word;}
+.rc td a,.rc td code{overflow-wrap:anywhere;word-break:break-word;}
 .rc th{background:var(--accent-soft);font-weight:600;}
 .rc hr{border:none;border-top:1px solid var(--border);margin:1.6em 0;}
 .rc ul.contains-task-list,.rc li.task-list-item{list-style:none;}
