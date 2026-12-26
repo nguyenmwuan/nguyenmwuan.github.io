@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Đang đọc… — Kai Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" id="hljsTheme" href="lib/atom-one-light.min.css">
+<link rel="stylesheet" href="css/site.css">
+<script src="lib/highlight.min.js"></script>
+<script src="lib/marked.min.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]},svg:{fontCache:'global'},options:{enableMenu:false,skipHtmlTags:['script','noscript','style','textarea','pre','code']},startup:{typeset:false}};</script>
+<script src="lib/mathjax-tex-svg.js" async></script>
+</head>
+<body>
+<button class="icon-btn menu-btn" id="menuBtn" title="Mục lục" style="position:fixed;top:14px;left:14px;z-index:40;">☰</button>
+<div class="reader">
+  <aside id="rside">
+    <div class="rhead">
+      <a class="back" href="index.html">← Thư viện</a>
+      <div class="bk" id="bkTitle">…</div>
+      <div class="au" id="bkAuthor"></div>
+    </div>
+    <ul id="rtoc"></ul>
+    <div class="rfoot">
+      <span style="font-size:12px;color:var(--ink-soft)" id="progress"></span>
+      <button class="icon-btn theme-toggle" title="Sáng / tối">🌙</button>
+    </div>
+  </aside>
+  <div id="rmain">
+    <div id="rcontent"><div class="loading">Đang tải sách…</div></div>
+    <div class="navbtns" id="navbtns" hidden>
+      <button id="prevBtn">← Chương trước</button>
+      <button id="nextBtn">Chương sau →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const THEME_KEY='kai-lib-theme',hljsLink=document.getElementById('hljsTheme');
+function applyTheme(t){document.body.classList.toggle('dark',t==='dark');hljsLink.href=t==='dark'?'lib/atom-one-dark.min.css':'lib/atom-one-light.min.css';document.querySelectorAll('.theme-toggle').forEach(b=>b.textContent=t==='dark'?'☀️':'🌙');localStorage.setItem(THEME_KEY,t);}
+applyTheme(localStorage.getItem(THEME_KEY)||'light');
+document.querySelectorAll('.theme-toggle').forEach(b=>b.addEventListener('click',()=>applyTheme(document.body.classList.contains('dark')?'light':'dark')));
+
+const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const slug=new URLSearchParams(location.search).get('book');
+const BASE='books/'+slug+'/';
+let META=null, idx=0;
+
+function renderMarkdown(md){
+  md=md||'';
+  // bảo vệ công thức khỏi marked, trả lại nguyên bản để MathJax render
+  const stash=[];
+  md=md.replace(/\$\$([\s\S]+?)\$\$/g,m=>{stash.push(m);return '@@MJX'+(stash.length-1)+'@@';});
+  md=md.replace(/\$([^\$\n]+?)\$/g,m=>{stash.push(m);return '@@MJX'+(stash.length-1)+'@@';});
+  marked.setOptions({breaks:true,gfm:true});
+  let html=marked.parse(md);
+  html=html.replace(/@@MJX(\d+)@@/g,(_,i)=>stash[+i]);
+  html=html.replace(/==([^=\n]+)==/g,'<mark class="hl-yellow">$1</mark>');
+  const tmp=document.createElement('div'); tmp.innerHTML=html;
+  // ảnh tương đối -> trỏ vào folder sách
+  tmp.querySelectorAll('img').forEach(img=>{const s=img.getAttribute('src')||'';if(!/^(https?:|data:|\/)/.test(s))img.src=BASE+s;});
+  // highlight code
+  tmp.querySelectorAll('pre code').forEach(c=>{try{hljs.highlightElement(c);}catch(_){}});
+  return tmp;
+}
+
+async function loadBook(){
+  if(!slug){document.getElementById('rcontent').innerHTML='<div class="loading">Thiếu mã sách.</div>';return;}
+  let meta;
+  try{const r=await fetch(BASE+'book.json',{cache:'no-store'});if(!r.ok)throw 0;meta=await r.json();}
+  catch(e){document.getElementById('rcontent').innerHTML='<div class="loading">Không tìm thấy sách này.<br><a href="index.html">← Về thư viện</a></div>';return;}
+  META=meta;
+  document.title=(meta.title||'Sách')+' — Kai Library';
+  document.getElementById('bkTitle').textContent=meta.title||slug;
+  document.getElementById('bkAuthor').textContent=meta.author?('✍ '+meta.author):'';
+  idx=0;
+  const h=location.hash.match(/ch=(\d+)/); if(h){idx=Math.min(meta.chapters.length-1,Math.max(0,+h[1]));}
+  await renderChapter(idx);
+}
+
+async function renderChapter(i){
+  idx=i; const ch=META.chapters[i];
+  const cont=document.getElementById('rcontent');
+  cont.innerHTML='<div class="loading">Đang tải chương…</div>';
+  let md=''; try{const r=await fetch(BASE+ch.file,{cache:'no-store'});if(r.ok)md=await r.text();}catch(_){}
+  const body=renderMarkdown(md);
+  const page=document.createElement('div'); page.className='page';
+  page.innerHTML='<div class="chnum">Chương '+(i+1)+' / '+META.chapters.length+'</div><h1 class="chtitle">'+esc(ch.title)+'</h1>';
+  const content=document.createElement('div'); content.className='content';
+  while(body.firstChild)content.appendChild(body.firstChild);
+  page.appendChild(content);
+  cont.innerHTML=''; cont.appendChild(page);
+  if(window.MathJax&&MathJax.typesetPromise){MathJax.typesetPromise([content]).catch(()=>{});}
+  // nav
+  const nav=document.getElementById('navbtns'); nav.hidden=false;
+  document.getElementById('prevBtn').disabled=i<=0;
+  document.getElementById('nextBtn').disabled=i>=META.chapters.length-1;
+  document.getElementById('progress').textContent=(i+1)+'/'+META.chapters.length;
+  location.hash='ch='+i;
+  document.getElementById('rmain').scrollTop=0;
+  buildTOC(content);
+}
+
+function buildTOC(content){
+  const ul=document.getElementById('rtoc'); ul.innerHTML='';
+  META.chapters.forEach((ch,i)=>{
+    const li=document.createElement('li'); li.className='ch'+(i===idx?' active':''); li.textContent=(i+1)+'. '+ch.title;
+    li.addEventListener('click',()=>{renderChapter(i);if(window.innerWidth<=820)document.getElementById('rside').classList.remove('open');});
+    ul.appendChild(li);
+    if(i===idx){
+      content.querySelectorAll('h1,h2,h3').forEach((h,hi)=>{
+        h.id='h'+hi;
+        const t=document.createElement('li'); t.className='hd'+(h.tagName==='H3'?' lv3':''); t.textContent=h.textContent;
+        t.addEventListener('click',()=>h.scrollIntoView({behavior:'smooth',block:'start'}));
+        ul.appendChild(t);
+      });
+    }
+  });
+}
+
+document.getElementById('menuBtn').addEventListener('click',()=>document.getElementById('rside').classList.toggle('open'));
+document.getElementById('prevBtn').addEventListener('click',()=>{if(idx>0)renderChapter(idx-1);});
+document.getElementById('nextBtn').addEventListener('click',()=>{if(idx<META.chapters.length-1)renderChapter(idx+1);});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'&&idx>0)renderChapter(idx-1);if(e.key==='ArrowRight'&&idx<META.chapters.length-1)renderChapter(idx+1);});
+loadBook();
+</script>
+</body>
+</html>

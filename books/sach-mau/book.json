@@ -1,0 +1,10 @@
+{
+  "format": "kai-book-1",
+  "title": "Sách Mẫu Kai",
+  "author": "Bảo",
+  "updatedAt": "2026-12-26T12:00:00.000Z",
+  "chapters": [
+    { "id": "c1", "title": "Chương 1: Mở đầu", "file": "c1.md" },
+    { "id": "c2", "title": "Chương 2: Đi sâu", "file": "c2.md" }
+  ]
+}

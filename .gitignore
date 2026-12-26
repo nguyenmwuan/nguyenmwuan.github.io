@@ -1,0 +1,20 @@
+# Vercel
+.vercel/
+
+# Node (nếu dùng Vercel CLI)
+node_modules/
+npm-debug.log*
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Trình soạn thảo
+.vscode/
+.idea/
+*.swp
+
+# File tạm
+*.log
+*.tmp

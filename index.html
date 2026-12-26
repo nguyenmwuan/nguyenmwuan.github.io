@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kai Library — Thư viện sách</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <div class="top">
+    <div class="brand">
+      <div class="logo">K</div>
+      <div><h1>Kai Library</h1><div class="sub">Thư viện sách tự viết</div></div>
+    </div>
+    <button class="icon-btn theme-toggle" title="Sáng / tối">🌙</button>
+  </div>
+  <div class="wrap">
+    <div id="grid" class="shelf-grid"></div>
+    <div id="empty" class="empty" hidden></div>
+  </div>
+
+<script>
+const THEME_KEY='kai-lib-theme';
+function applyTheme(t){document.body.classList.toggle('dark',t==='dark');document.querySelectorAll('.theme-toggle').forEach(b=>b.textContent=t==='dark'?'☀️':'🌙');localStorage.setItem(THEME_KEY,t);}
+applyTheme(localStorage.getItem(THEME_KEY)||'light');
+document.querySelectorAll('.theme-toggle').forEach(b=>b.addEventListener('click',()=>applyTheme(document.body.classList.contains('dark')?'light':'dark')));
+
+const COVER=['#5b8a9b','#8a6d9b','#9b6d6d','#6d9b7a','#9b8a5b','#6d7a9b','#9b7a5b','#7a9b6d'];
+function color(k){let h=0;for(const c of (k||''))h=(h*31+c.charCodeAt(0))>>>0;return COVER[h%COVER.length];}
+function esc(s){return (s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
+function fmt(iso){try{return new Date(iso).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'});}catch(_){return '';}}
+
+(async()=>{
+  let list=[];
+  try{const r=await fetch('books/library.json',{cache:'no-store'});if(r.ok)list=await r.json();}catch(_){}
+  const grid=document.getElementById('grid'), empty=document.getElementById('empty');
+  if(!list.length){
+    empty.hidden=false;
+    empty.innerHTML='Chưa có cuốn sách nào.<br><br>Mở <b>Kai Notebook</b>, viết sách rồi bấm <b>⬆ Thư viện</b> để đẩy vào đây,<br>sau đó chạy <code>push.bat</code> để đưa lên GitHub.';
+    return;
+  }
+  list.forEach(b=>{
+    const el=document.createElement('a'); el.className='book'; el.href='reader.html?book='+encodeURIComponent(b.slug);
+    const col=b.color||color(b.title||b.slug);
+    el.innerHTML=`<div class="cover" style="background:${col}"><div class="t">${esc(b.title||b.slug)}</div></div>
+      <div class="info"><div class="au">${esc(b.author||'—')}</div><div class="m">${b.chapters||1} chương · ${fmt(b.updatedAt)}</div></div>`;
+    grid.appendChild(el);
+  });
+})();
+</script>
+</body>
+</html>
