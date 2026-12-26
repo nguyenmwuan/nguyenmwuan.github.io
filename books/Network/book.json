@@ -2,17 +2,22 @@
   "format": "kai-book-1",
   "title": "Network",
   "author": "Nmq2006",
-  "updatedAt": "2026-12-26T15:56:20.379Z",
+  "updatedAt": "2026-12-26T16:39:04.238Z",
   "chapters": [
     {
-      "id": "c1",
-      "title": "Chương 1",
-      "file": "c1.md"
+      "id": "report-networking",
+      "title": "Intro & Network Types",
+      "file": "report-networking.md"
     },
     {
-      "id": "cbh6gy0e",
-      "title": "Chương 2",
-      "file": "c1798300432750.md"
+      "id": "ngu-canh-tong-quat",
+      "title": "Tổng quan Module HTB Networking",
+      "file": "ngu-canh-tong-quat.md"
+    },
+    {
+      "id": "prompt-hoi-dap-ai",
+      "title": "Quy tắc & Prompt học tập",
+      "file": "prompt-hoi-dap-ai.md"
     }
   ]
 }
