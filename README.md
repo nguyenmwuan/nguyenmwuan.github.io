@@ -1,6 +1,6 @@
 # Kai Library 📚
 
-Web đọc sách cho những cuốn viết bằng **Kai Notebook**. Giao diện đọc như sách thật (nền caro, mục lục, chuyển chương, sáng/tối, công thức LaTeX). Chạy local, hoặc deploy miễn phí lên **Vercel** để chia sẻ link cho người khác đọc. Đây là **trang tĩnh thuần** — không cần build gì cả.
+Web đọc sách cho những cuốn viết bằng **Kai Notebook**. Giao diện đọc như sách thật: chia thành **từng trang A4 đều nhau**, nền caro, mục lục (chương + heading), chuyển chương, **zoom**, **xuất PDF**, công thức **LaTeX**, sáng/tối. Chạy local, hoặc deploy miễn phí lên **Vercel** để chia sẻ link cho người khác đọc. Đây là **trang tĩnh thuần** — không cần build gì cả.
 
 ## Chạy local (xem thử trên máy)
 

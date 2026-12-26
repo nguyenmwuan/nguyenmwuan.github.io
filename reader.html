@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="css/site.css">
 <script src="lib/highlight.min.js"></script>
 <script src="lib/marked.min.js"></script>
-<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]},svg:{fontCache:'global'},options:{enableMenu:false,skipHtmlTags:['script','noscript','style','textarea','pre','code']},startup:{typeset:false}};</script>
+<script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['$$','$$']]},svg:{fontCache:'local'},options:{enableMenu:false,skipHtmlTags:['script','noscript','style','textarea','pre','code']},startup:{typeset:false}};</script>
 <script src="lib/mathjax-tex-svg.js" async></script>
 </head>
 <body>
@@ -30,7 +30,18 @@
     </div>
   </aside>
   <div id="rmain">
-    <div id="rcontent"><div class="loading">Đang tải sách…</div></div>
+    <div id="rtoolbar">
+      <span id="pageInfo"></span>
+      <span class="spacer"></span>
+      <div class="zoomgrp">
+        <button id="zOut" title="Thu nhỏ">−</button>
+        <button id="zLvl" title="Vừa khung">100%</button>
+        <button id="zIn" title="Phóng to">+</button>
+      </div>
+      <button class="tbtn" id="pdfBtn" title="Xuất PDF / In">⤓ Xuất PDF</button>
+      <button class="icon-btn theme-toggle" title="Sáng / tối">🌙</button>
+    </div>
+    <div id="pagesWrap"><div id="pages"><div class="loading">Đang tải sách…</div></div></div>
     <div class="navbtns" id="navbtns" hidden>
       <button id="prevBtn">← Chương trước</button>
       <button id="nextBtn">Chương sau →</button>
@@ -47,11 +58,17 @@ document.querySelectorAll('.theme-toggle').forEach(b=>b.addEventListener('click'
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const slug=new URLSearchParams(location.search).get('book');
 const BASE='books/'+slug+'/';
-let META=null, idx=0;
+let META=null, curCh=0, totalPages=0;
+const rmain=document.getElementById('rmain');
+const pagesEl=document.getElementById('pages');
+
+// đo mm -> px
+const _probe=document.createElement('div');_probe.style.cssText='position:absolute;visibility:hidden;left:-9999px;';document.body.appendChild(_probe);
+function pxOf(v){_probe.style.height=v;return _probe.offsetHeight;}
+const PAGE_H=pxOf('297mm'), PAGE_W=pxOf('210mm');
 
 function renderMarkdown(md){
   md=md||'';
-  // bảo vệ công thức khỏi marked, trả lại nguyên bản để MathJax render
   const stash=[];
   md=md.replace(/\$\$([\s\S]+?)\$\$/g,m=>{stash.push(m);return '@@MJX'+(stash.length-1)+'@@';});
   md=md.replace(/\$([^\$\n]+?)\$/g,m=>{stash.push(m);return '@@MJX'+(stash.length-1)+'@@';});
@@ -60,71 +77,137 @@ function renderMarkdown(md){
   html=html.replace(/@@MJX(\d+)@@/g,(_,i)=>stash[+i]);
   html=html.replace(/==([^=\n]+)==/g,'<mark class="hl-yellow">$1</mark>');
   const tmp=document.createElement('div'); tmp.innerHTML=html;
-  // ảnh tương đối -> trỏ vào folder sách
   tmp.querySelectorAll('img').forEach(img=>{const s=img.getAttribute('src')||'';if(!/^(https?:|data:|\/)/.test(s))img.src=BASE+s;});
-  // highlight code
   tmp.querySelectorAll('pre code').forEach(c=>{try{hljs.highlightElement(c);}catch(_){}});
   return tmp;
 }
 
 async function loadBook(){
-  if(!slug){document.getElementById('rcontent').innerHTML='<div class="loading">Thiếu mã sách.</div>';return;}
+  if(!slug){pagesEl.innerHTML='<div class="loading">Thiếu mã sách.</div>';return;}
   let meta;
   try{const r=await fetch(BASE+'book.json',{cache:'no-store'});if(!r.ok)throw 0;meta=await r.json();}
-  catch(e){document.getElementById('rcontent').innerHTML='<div class="loading">Không tìm thấy sách này.<br><a href="index.html">← Về thư viện</a></div>';return;}
+  catch(e){pagesEl.innerHTML='<div class="loading">Không tìm thấy sách này.<br><a href="index.html">← Về thư viện</a></div>';return;}
   META=meta;
   document.title=(meta.title||'Sách')+' — Kai Library';
   document.getElementById('bkTitle').textContent=meta.title||slug;
   document.getElementById('bkAuthor').textContent=meta.author?('✍ '+meta.author):'';
-  idx=0;
-  const h=location.hash.match(/ch=(\d+)/); if(h){idx=Math.min(meta.chapters.length-1,Math.max(0,+h[1]));}
-  await renderChapter(idx);
+  await buildBook();
 }
 
-async function renderChapter(i){
-  idx=i; const ch=META.chapters[i];
-  const cont=document.getElementById('rcontent');
-  cont.innerHTML='<div class="loading">Đang tải chương…</div>';
-  let md=''; try{const r=await fetch(BASE+ch.file,{cache:'no-store'});if(r.ok)md=await r.text();}catch(_){}
-  const body=renderMarkdown(md);
-  const page=document.createElement('div'); page.className='page';
-  page.innerHTML='<div class="chnum">Chương '+(i+1)+' / '+META.chapters.length+'</div><h1 class="chtitle">'+esc(ch.title)+'</h1>';
-  const content=document.createElement('div'); content.className='content';
-  while(body.firstChild)content.appendChild(body.firstChild);
-  page.appendChild(content);
-  cont.innerHTML=''; cont.appendChild(page);
-  if(window.MathJax&&MathJax.typesetPromise){MathJax.typesetPromise([content]).catch(()=>{});}
-  // nav
-  const nav=document.getElementById('navbtns'); nav.hidden=false;
-  document.getElementById('prevBtn').disabled=i<=0;
-  document.getElementById('nextBtn').disabled=i>=META.chapters.length-1;
-  document.getElementById('progress').textContent=(i+1)+'/'+META.chapters.length;
-  location.hash='ch='+i;
-  document.getElementById('rmain').scrollTop=0;
-  buildTOC(content);
+// gom cả sách rồi chia thành các trang A4 đều nhau
+async function buildBook(){
+  pagesEl.innerHTML='';
+  const staging=document.createElement('div');staging.className='rc';
+  staging.style.cssText='position:absolute;visibility:hidden;left:-9999px;width:'+PAGE_W+'px;';
+  document.body.appendChild(staging);
+  let hid=0;
+  for(let i=0;i<META.chapters.length;i++){
+    const ch=META.chapters[i];
+    let md=''; try{const r=await fetch(BASE+ch.file,{cache:'no-store'});if(r.ok)md=await r.text();}catch(_){}
+    const body=renderMarkdown(md);
+    const head=document.createElement('div');head.className='chhead';head.dataset.ch=i;
+    head.innerHTML='<div class="chnum">Chương '+(i+1)+' / '+META.chapters.length+'</div><h1 class="chtitle">'+esc(ch.title)+'</h1>';
+    staging.appendChild(head);
+    body.querySelectorAll('h1,h2,h3').forEach(h=>{h.id='h'+(hid++);});
+    while(body.firstChild) staging.appendChild(body.firstChild);
+  }
+  try{await document.fonts.ready;}catch(_){}
+  if(window.MathJax&&MathJax.typesetPromise){try{await MathJax.typesetPromise([staging]);}catch(_){}}
+
+  const nodes=[...staging.childNodes];
+  curCh=0; let cur=null;
+  function newPage(){const p=document.createElement('div');p.className='rpage';p.dataset.ch=curCh;const c=document.createElement('div');c.className='rc';p.appendChild(c);pagesEl.appendChild(p);return {p,c};}
+  cur=newPage();
+  for(const node of nodes){
+    if(node.nodeType===1 && node.classList.contains('chhead')){
+      curCh=+node.dataset.ch;
+      if(cur.c.childNodes.length>0) cur=newPage();
+      cur.p.id='ch-'+curCh;
+    }
+    cur.p.dataset.ch=curCh;
+    cur.c.appendChild(node);
+    if(cur.c.scrollHeight>PAGE_H-2 && cur.c.childNodes.length>1){
+      cur.c.removeChild(node);
+      cur=newPage();
+      cur.c.appendChild(node);
+    }
+  }
+  staging.remove();
+  const pages=[...pagesEl.querySelectorAll('.rpage')];
+  totalPages=pages.length;
+  pages.forEach((p,i)=>p.dataset.page=i+1);
+  document.getElementById('navbtns').hidden=false;
+  applyZoom(zoom);
+  curCh=0; buildTOC(); updateActive();
+  const h=location.hash.match(/ch=(\d+)/);
+  if(h){const t=document.getElementById('ch-'+Math.min(META.chapters.length-1,Math.max(0,+h[1])));if(t)t.scrollIntoView();}
 }
 
-function buildTOC(content){
+function buildTOC(){
   const ul=document.getElementById('rtoc'); ul.innerHTML='';
   META.chapters.forEach((ch,i)=>{
-    const li=document.createElement('li'); li.className='ch'+(i===idx?' active':''); li.textContent=(i+1)+'. '+ch.title;
-    li.addEventListener('click',()=>{renderChapter(i);if(window.innerWidth<=820)document.getElementById('rside').classList.remove('open');});
+    const li=document.createElement('li'); li.className='ch'+(i===curCh?' active':''); li.textContent=(i+1)+'. '+ch.title;
+    li.addEventListener('click',()=>{const t=document.getElementById('ch-'+i);if(t)t.scrollIntoView({behavior:'smooth'});if(window.innerWidth<=820)document.getElementById('rside').classList.remove('open');});
     ul.appendChild(li);
-    if(i===idx){
-      content.querySelectorAll('h1,h2,h3').forEach((h,hi)=>{
-        h.id='h'+hi;
-        const t=document.createElement('li'); t.className='hd'+(h.tagName==='H3'?' lv3':''); t.textContent=h.textContent;
-        t.addEventListener('click',()=>h.scrollIntoView({behavior:'smooth',block:'start'}));
-        ul.appendChild(t);
+    if(i===curCh){
+      document.querySelectorAll('.rpage[data-ch="'+i+'"] .rc').forEach(rc=>{
+        rc.querySelectorAll('h1,h2,h3').forEach(h=>{
+          if(h.classList.contains('chtitle'))return;
+          const t=document.createElement('li'); t.className='hd'+(h.tagName==='H3'?' lv3':''); t.textContent=h.textContent;
+          t.addEventListener('click',()=>h.scrollIntoView({behavior:'smooth',block:'start'}));
+          ul.appendChild(t);
+        });
       });
     }
   });
 }
 
+let _raf=0;
+function updateActive(){
+  const pages=document.querySelectorAll('.rpage'); if(!pages.length)return;
+  const top=rmain.getBoundingClientRect().top+90;
+  let active=pages[0], pageIdx=0;
+  pages.forEach((p,i)=>{if(p.getBoundingClientRect().top<=top){active=p;pageIdx=i;}});
+  const newCh=+active.dataset.ch;
+  document.getElementById('pageInfo').textContent='Trang '+(pageIdx+1)+' / '+totalPages;
+  document.getElementById('progress').textContent='Chương '+(newCh+1)+'/'+META.chapters.length;
+  document.getElementById('prevBtn').disabled=newCh<=0;
+  document.getElementById('nextBtn').disabled=newCh>=META.chapters.length-1;
+  if(newCh!==curCh){curCh=newCh; buildTOC();}
+}
+rmain.addEventListener('scroll',()=>{if(_raf)return;_raf=requestAnimationFrame(()=>{_raf=0;updateActive();});});
+
+// zoom
+const ZKEY='kai-lib-zoom';
+function fitZoom(){return Math.min(1,Math.max(.35,(rmain.clientWidth-44)/PAGE_W));}
+let zoom=parseFloat(localStorage.getItem(ZKEY))||fitZoom();
+function applyZoom(z){
+  zoom=Math.min(2.2,Math.max(.35,Math.round(z*100)/100));
+  pagesEl.style.zoom=zoom;
+  document.getElementById('zLvl').textContent=Math.round(zoom*100)+'%';
+  localStorage.setItem(ZKEY,zoom);
+}
+document.getElementById('zIn').addEventListener('click',()=>applyZoom(zoom+0.1));
+document.getElementById('zOut').addEventListener('click',()=>applyZoom(zoom-0.1));
+document.getElementById('zLvl').addEventListener('click',()=>applyZoom(fitZoom()));
+rmain.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();applyZoom(zoom+(e.deltaY<0?0.1:-0.1));}},{passive:false});
+
+// xuất PDF (in trình duyệt -> lưu PDF)
+function exportPDF(){
+  const wasDark=document.body.classList.contains('dark');
+  if(wasDark)applyTheme('light');
+  setTimeout(()=>{window.print();if(wasDark)setTimeout(()=>applyTheme('dark'),200);},260);
+}
+document.getElementById('pdfBtn').addEventListener('click',exportPDF);
+
+// điều hướng
+function gotoCh(i){const t=document.getElementById('ch-'+i);if(t)t.scrollIntoView({behavior:'smooth'});}
 document.getElementById('menuBtn').addEventListener('click',()=>document.getElementById('rside').classList.toggle('open'));
-document.getElementById('prevBtn').addEventListener('click',()=>{if(idx>0)renderChapter(idx-1);});
-document.getElementById('nextBtn').addEventListener('click',()=>{if(idx<META.chapters.length-1)renderChapter(idx+1);});
-document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'&&idx>0)renderChapter(idx-1);if(e.key==='ArrowRight'&&idx<META.chapters.length-1)renderChapter(idx+1);});
+document.getElementById('prevBtn').addEventListener('click',()=>gotoCh(Math.max(0,curCh-1)));
+document.getElementById('nextBtn').addEventListener('click',()=>{if(META)gotoCh(Math.min(META.chapters.length-1,curCh+1));});
+document.addEventListener('keydown',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;if(!META)return;if(e.key==='ArrowLeft')gotoCh(Math.max(0,curCh-1));if(e.key==='ArrowRight')gotoCh(Math.min(META.chapters.length-1,curCh+1));});
+window.addEventListener('beforeprint',()=>{pagesEl.style.zoom=1;});
+window.addEventListener('afterprint',()=>{pagesEl.style.zoom=zoom;});
 loadBook();
 </script>
 </body>
