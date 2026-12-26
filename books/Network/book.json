@@ -1,0 +1,18 @@
+{
+  "format": "kai-book-1",
+  "title": "NetworkCột 1Cột 2Cột 3",
+  "author": "Nmq2006",
+  "updatedAt": "2026-12-26T15:56:20.379Z",
+  "chapters": [
+    {
+      "id": "c1",
+      "title": "Chương 1",
+      "file": "c1.md"
+    },
+    {
+      "id": "cbh6gy0e",
+      "title": "Chương 2",
+      "file": "c1798300432750.md"
+    }
+  ]
+}
