@@ -1,10 +1,18 @@
 [
-  {
-    "slug": "sach-mau",
-    "title": "Sách Mẫu Kai",
-    "author": "Bảo",
-    "updatedAt": "2026-12-26T12:00:00.000Z",
-    "chapters": 2,
-    "color": "#5b8a9b"
-  }
+    {
+        "slug":  "Network",
+        "title":  "Network",
+        "author":  "Nmq2006",
+        "updatedAt":  "2026-12-26T15:56:20.379Z",
+        "chapters":  2,
+        "color":  "#8a6d9b"
+    },
+    {
+        "slug":  "sach-mau",
+        "title":  "Sách Mẫu Kai",
+        "author":  "Bảo",
+        "updatedAt":  "2026-12-26T12:00:00.000Z",
+        "chapters":  2,
+        "color":  "#5b8a9b"
+    }
 ]

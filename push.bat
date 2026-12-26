@@ -13,6 +13,9 @@ if errorlevel 1 (
   exit /b
 )
 
+echo === Dong bo danh sach sach ===
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0sync-library.ps1"
+
 echo === Them thay doi ===
 git add -A
 
